@@ -17,7 +17,7 @@ The app controls its own storage and browser profile. Windows can also write to 
 
 - [ ] **Open & lock.** Launch a dedicated browser profile on the encrypted volume and implement the lock sequence above.
 - [ ] **Advanced Booru-style search.** Add OR groups and duration and dimension comparisons.
-- [ ] **Saved views and collections.** Add saved searches, manual collections, an Untagged queue, and an Unrated favorites view. Consider a continuous clips feed for rediscovery.
+- [ ] **Manual collections.** Add collections of selected clips. Consider a continuous clips feed for rediscovery.
 - [ ] **Hash-based move review.** Suggest same-size files with matching content hashes within the selected folder and its descendants.
 - [ ] **Similar-media review.** Evaluate matching re-encoded, trimmed, or visually similar clips.
 - [ ] **Optional thumbnails.** Offer an opt-in thumbnail cache under the media library directory if the grid needs it. Show its size and location and provide a clear-cache control.

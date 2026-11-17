@@ -92,7 +92,7 @@ if (!preg_match('/^(127\.0\.0\.1|localhost)(:[0-9]+)?$/Di', $host)) {
 $route = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $method = $_SERVER['REQUEST_METHOD'];
 if ($method === 'POST') {
-    if (!in_array($route, ['/', '/index.php', '/tags', '/duplicates'], true)) {
+    if (!in_array($route, ['/', '/index.php', '/tags', '/duplicates', '/views'], true)) {
         stopRequest(405, 'Method not allowed.');
     }
     if (($_SERVER['HTTP_ORIGIN'] ?? '') !== 'http://' . $host) {
@@ -120,7 +120,7 @@ if (isset($assets[$route])) {
     return;
 }
 
-if (!in_array($route, ['/', '/index.php', '/media', '/tags', '/duplicates'], true)) {
+if (!in_array($route, ['/', '/index.php', '/media', '/tags', '/duplicates', '/views'], true)) {
     stopRequest(404, 'Page not found.');
 }
 
@@ -135,6 +135,10 @@ try {
     }
     if ($route === '/duplicates') {
         handleDuplicateReview($libraryDirectory, $method);
+        return;
+    }
+    if ($route === '/views') {
+        handleSavedViews($libraryDirectory, $method);
         return;
     }
     if ($route === '/media') {

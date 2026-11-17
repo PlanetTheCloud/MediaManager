@@ -58,6 +58,7 @@ The `loader.php` is the main logic file where all the processing happens. At the
 ├── metadata.php
 ├── review-duplicates.php
 ├── router.php
+├── saved-views.php
 ├── search.php
 ├── tag-rules.php
 └── tags.php
@@ -91,6 +92,12 @@ Use one search box to combine filename terms, tags, and media properties. Separa
 The reserved fields are `file`, `tag`, `type`, `is`, and `rating`. Other `namespace:value` terms match exact tags. Inside quotes, `\"` represents a double quote and `\\` represents a backslash.
 
 Click a tag on a card to add it to your search, or click a filter chip to remove it. Tag suggestions show counts in the current results. Use the arrow keys to highlight a suggestion, **Tab** or **Enter** to insert it, and **Esc** to dismiss the list.
+
+### Saved views
+
+In the gallery, open **Saved views → Save current view**, enter a name, and save. Opening the named view restores its folder, search filters, and sort order from page one. Use **Manage saved views** to rename or delete a view. Views are stored in the current library's SQLite database and show results using the latest media and annotations.
+
+**Untagged** and **Unrated favorites** start a new search within the current gallery folder. Switch to **All folders** to use either shortcut across the library.
 
 ## Browsing and playback
 

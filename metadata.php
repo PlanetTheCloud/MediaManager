@@ -1,7 +1,7 @@
 <?php
 
 const MEDIA_METADATA_FILENAME = 'mediamanager.sqlite';
-const MEDIA_METADATA_SCHEMA_VERSION = 6;
+const MEDIA_METADATA_SCHEMA_VERSION = 7;
 const MEDIA_METADATA_MAX_TAGS = 100;
 const MEDIA_METADATA_MAX_TAG_LENGTH = 100;
 const EMPTY_MEDIA_METADATA = [
@@ -153,6 +153,9 @@ function initializeMediaMetadataSchema(PDO $database): void
     }
     if ($version < 6) {
         initializeBulkEditing($database);
+    }
+    if ($version < 7) {
+        initializeSavedViews($database);
     }
     $database->exec('PRAGMA user_version = ' . MEDIA_METADATA_SCHEMA_VERSION);
 }

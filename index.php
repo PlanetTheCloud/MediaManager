@@ -451,6 +451,8 @@ $notice = match ($_GET['notice'] ?? '') {
 $bulkDatabase = openMediaMetadataDatabase($libraryDirectory);
 $bulkUndo = latestBulkUndo($bulkDatabase);
 $bulkMoves = unfinishedBulkMoves($bulkDatabase);
+$savedViews = readSavedViews($bulkDatabase);
+$savedViewsUrl = galleryUrl($filters, [], '/views');
 unset($bulkDatabase);
 ?>
 <!doctype html>
@@ -516,6 +518,24 @@ unset($bulkDatabase);
             </a>
         </div>
         <div class="container d-flex flex-wrap align-items-start gap-2 mt-2">
+            <div class="dropdown">
+                <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Saved views</button>
+                <ul class="dropdown-menu saved-views-menu">
+                    <li><a class="dropdown-item" href="<?= escapeHtml(gallerySearchUrl($filters, parseGallerySearch('is:untagged'))) ?>">Untagged</a></li>
+                    <li><a class="dropdown-item" href="<?= escapeHtml(gallerySearchUrl($filters, parseGallerySearch('is:favorite is:unrated'))) ?>">Unrated favorites</a></li>
+                    <?php if ($savedViews) { ?>
+                        <li><hr class="dropdown-divider"></li>
+                        <?php foreach ($savedViews as $id => $view) { ?>
+                            <li><a class="dropdown-item text-wrap text-break" href="<?= escapeHtml(galleryUrl($filters, ['open' => $id], '/views')) ?>"><?= escapeHtml($view['name']) ?></a></li>
+                        <?php } ?>
+                    <?php } ?>
+                    <li><hr class="dropdown-divider"></li>
+                    <?php if ($searchError === null) { ?>
+                        <li><a class="dropdown-item" href="<?= escapeHtml($savedViewsUrl) ?>#save-view">Save current view</a></li>
+                    <?php } ?>
+                    <li><a class="dropdown-item" href="<?= escapeHtml($savedViewsUrl) ?>#saved-view-list">Manage saved views</a></li>
+                </ul>
+            </div>
             <a class="btn btn-sm btn-outline-secondary" href="<?= escapeHtml(tagManagerUrl(['folder' => $selectedFolder])) ?>">Manage tags</a>
             <a class="btn btn-sm btn-outline-secondary" href="<?= escapeHtml(galleryUrl($filters, [], '/duplicates')) ?>">Find duplicates</a>
             <form method="post" action="<?= escapeHtml(galleryUrl($filters, ['page' => null])) ?>">

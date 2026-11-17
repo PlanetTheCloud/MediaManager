@@ -165,6 +165,12 @@ html.viewer-open {
     min-width: min(100%, 15rem);
 }
 
+.saved-views-menu {
+    max-width: min(22rem, calc(100vw - 2rem));
+    max-height: min(26rem, 55vh);
+    overflow-y: auto;
+}
+
 .search-suggestions {
     position: absolute;
     z-index: 1020;

@@ -46,6 +46,7 @@ try {
     $loader = replaceBundleSource($loader, "require_once __DIR__ . '/bulk-editing.php';", inlineBundlePhp('bulk-editing.php'));
     $loader = replaceBundleSource($loader, "require_once __DIR__ . '/bulk-moves.php';", inlineBundlePhp('bulk-moves.php'));
     $loader = replaceBundleSource($loader, "require_once __DIR__ . '/duplicate-review.php';", inlineBundlePhp('duplicate-review.php'));
+    $loader = replaceBundleSource($loader, "require_once __DIR__ . '/saved-views.php';", inlineBundlePhp('saved-views.php'));
     $router = replaceBundleSource($router, "require_once __DIR__ . '/loader.php';", $loader);
     $router = replaceBundleSource($router, "require_once __DIR__ . '/manage-tags.php';", inlineBundlePhp('manage-tags.php'));
     $router = replaceBundleSource($router, "require_once __DIR__ . '/review-duplicates.php';", inlineBundlePhp('review-duplicates.php'));

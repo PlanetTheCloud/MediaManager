@@ -8,6 +8,7 @@ require_once __DIR__ . '/tag-rules.php';
 require_once __DIR__ . '/bulk-editing.php';
 require_once __DIR__ . '/bulk-moves.php';
 require_once __DIR__ . '/duplicate-review.php';
+require_once __DIR__ . '/saved-views.php';
 
 const ITEMS_PER_PAGE = 15;
 const MEDIA_TYPES = [

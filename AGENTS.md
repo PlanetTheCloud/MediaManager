@@ -4,11 +4,11 @@
 
 - `index.php` is the browser entry point. It renders the media grid, folder menu, search form, and pagination.
 - `loader.php` discovers media files and folders, handles search and sorting, and prepares the data for `index.php`. Set `ITEMS_PER_PAGE` here to change the page size.
-- `assets/` contains the bundled Bootstrap and Video.js files used for offline operation. `README.md` documents setup and supported formats.
+- `assets/` contains the bundled styles and scripts used for offline operation. `README.md` documents setup and supported formats.
 
 ## Local Development
 
-Run `php -S 127.0.0.1:8000` from the repository root and open `http://127.0.0.1:8000/` in a browser. The app runs directly from the PHP files and bundled assets. Put sample media in the root or a subfolder to exercise file discovery. Use disposable samples and keep personal media out of commits.
+Run `php -S 127.0.0.1:8000 -t assets router.php` from the repository root and open `http://127.0.0.1:8000/` in a browser. The router handles requests and `-t assets` keeps the library and SQLite catalog outside the static document root. Set `MEDIA_LIBRARY_DIR` to a directory of disposable samples outside `assets/` to exercise file discovery. Keep personal media out of commits.
 
 ## Coding Style
 

@@ -282,7 +282,7 @@ function renderTagChoices(array $names, int $exclude): void
     echo '<option value="">Choose a tag</option>';
     foreach ($names as $id => $name) {
         if ($id !== $exclude) {
-            ?><option value="<?= $id ?>"><?= escapeHtml($name) ?></option><?php
+            ?><option value="<?= escapeHtml((string) $id) ?>"><?= escapeHtml($name) ?></option><?php
         }
     }
 }
@@ -318,7 +318,7 @@ function renderTagEditor(array $catalog, int $id, string $url, ?array $rename, ?
                 <input type="hidden" name="source" value="<?= escapeHtml($rename['source']) ?>">
                 <input type="hidden" name="value" value="<?= escapeHtml($rename['name']) ?>">
                 <?php if ($rename['conflict'] !== null) { ?>
-                    <input type="hidden" name="target" value="<?= $rename['conflict'] ?>">
+                    <input type="hidden" name="target" value="<?= escapeHtml((string) $rename['conflict']) ?>">
                     <p><strong><?= escapeHtml($rename['name']) ?></strong> already belongs to <?= escapeHtml($catalog['names'][$rename['conflict']] ?? 'another tag') ?>.</p>
                     <input type="hidden" name="keep" value="1">
                     <button class="btn btn-outline-light" name="action" value="preview-merge">Preview merge</button>
@@ -446,7 +446,7 @@ function renderTagRules(array $context, array $rules, array $runs, ?array $selec
                         <?php foreach ($runs as $run) { ?>
                             <li class="list-group-item">
                                 <form method="post" action="<?= escapeHtml($url) ?>" class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                                    <input type="hidden" name="run" value="<?= $run['id'] ?>">
+                                    <input type="hidden" name="run" value="<?= escapeHtml((string) $run['id']) ?>">
                                     <div class="text-break">
                                         <?= escapeHtml($run['description']) ?>
                                         <div class="small text-body-secondary"><?= $run['additions'] ?> removable assignments · <?= escapeHtml($run['applied_at']) ?> UTC</div>

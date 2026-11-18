@@ -36,7 +36,7 @@ function galleryStatusShortcut(array $filters, array $terms, string $status): ar
     return [$active, gallerySearchUrl($filters, $next)];
 }
 
-function renderGalleryCards(array $files, array $annotations, array $filters, array $terms): void
+function renderGalleryCards(array $files, array $annotations, array $filters, array $terms, ?array $tagFormError = null): void
 {
     $currentUrl = galleryUrl($filters);
     ?>
@@ -46,6 +46,10 @@ function renderGalleryCards(array $files, array $annotations, array $filters, ar
         $mediaUrl = '/media?file=' . rawurlencode($file);
         $id = 'media-' . hash('sha256', $file);
         $folder = dirname($file);
+        $draft = ($tagFormError['file'] ?? null) === $file ? $tagFormError : null;
+        $favorite = $draft['favorite'] ?? $item['favorite'];
+        $rating = $draft['rating'] ?? (string) $item['rating'];
+        $tagText = $draft['tags'] ?? implode("\n", $item['tags']);
         ?>
         <div class="col-sm-6 col-lg-4" id="<?= $id ?>" data-file="<?= escapeHtml($file) ?>">
             <article class="card h-100">
@@ -57,7 +61,8 @@ function renderGalleryCards(array $files, array $annotations, array $filters, ar
                     <?php $isGif = mediaType($file) === 'image/gif'; ?>
                     <a class="gallery-tile" href="<?= escapeHtml($mediaUrl) ?>" data-open-media="<?= $isGif ? 'image' : 'video' ?>" aria-label="Open <?= escapeHtml($file) ?>">
                         <?php if ($isGif) { ?>
-                            <img loading="lazy" decoding="async" src="<?= escapeHtml($mediaUrl) ?>" alt="">
+                            <img class="gallery-gif" loading="lazy" decoding="async" src="<?= escapeHtml($mediaUrl) ?>" alt="">
+                            <span class="gallery-gif-label" aria-hidden="true">GIF</span>
                         <?php } else { ?>
                             <span class="gallery-play" aria-hidden="true">▶</span>
                         <?php } ?>
@@ -65,7 +70,7 @@ function renderGalleryCards(array $files, array $annotations, array $filters, ar
                     <div class="d-flex flex-wrap gap-1 mt-2">
                         <span class="badge text-bg-danger" data-mark-badge <?= $item['marked_for_deletion'] ? '' : 'hidden' ?>>Marked for deletion</span>
                         <span class="badge text-bg-warning" data-favorite-badge <?= $item['favorite'] ? '' : 'hidden' ?>>Favorite</span>
-                        <span class="badge text-bg-secondary" data-rating-badge role="img" aria-label="<?= $item['rating'] ?? 0 ?> out of 5 stars" <?= $item['rating'] === null ? 'hidden' : '' ?>><?= str_repeat('★', $item['rating'] ?? 0) ?></span>
+                        <span class="badge text-bg-secondary" data-rating-badge data-rating="<?= $item['rating'] ?>" role="img" aria-label="<?= $item['rating'] ?? 0 ?> out of 5 stars" <?= $item['rating'] === null ? 'hidden' : '' ?>><?= str_repeat('★', $item['rating'] ?? 0) ?></span>
                         <span class="d-inline-flex flex-wrap gap-1" data-tag-badges>
                             <?php foreach ($item['tags'] as $tag) { ?>
                                 <a class="badge text-bg-secondary text-decoration-none" href="<?= escapeHtml(galleryTagUrl($filters, $terms, $tag)) ?>"><?= escapeHtml($tag) ?></a>
@@ -77,25 +82,28 @@ function renderGalleryCards(array $files, array $annotations, array $filters, ar
                             <?php } ?>
                         </span>
                     </div>
-                    <details class="mt-2">
+                    <details class="mt-2" <?= $draft !== null ? 'open' : '' ?>>
                         <summary>Edit details</summary>
-                        <form class="mt-2" data-card-details action="<?= escapeHtml($currentUrl) ?>" method="post">
+                        <form class="mt-2" data-card-details <?= $draft !== null ? 'data-card-draft' : '' ?> action="<?= escapeHtml($currentUrl) ?>" method="post">
                             <input type="hidden" name="file" value="<?= escapeHtml($file) ?>">
                             <label class="form-check mb-2">
-                                <input type="checkbox" class="form-check-input" name="favorite" value="1" <?= $item['favorite'] ? 'checked' : '' ?>> Favorite
+                                <input type="checkbox" class="form-check-input" name="favorite" value="1" <?= $favorite ? 'checked' : '' ?>> Favorite
                             </label>
                             <div class="mb-2">
                                 <label class="form-label" for="<?= $id ?>-rating">Rating</label>
                                 <select class="form-select form-select-sm" id="<?= $id ?>-rating" name="rating">
                                     <option value="">Unrated</option>
                                     <?php for ($stars = 1; $stars <= 5; $stars++) { ?>
-                                        <option value="<?= $stars ?>" <?= $item['rating'] === $stars ? 'selected' : '' ?>><?= str_repeat('★', $stars) ?> <?= $stars ?> of 5</option>
+                                        <option value="<?= $stars ?>" <?= $rating === (string) $stars ? 'selected' : '' ?>><?= str_repeat('★', $stars) ?> <?= $stars ?> of 5</option>
                                     <?php } ?>
                                 </select>
                             </div>
                             <div class="mb-2">
                                 <label class="form-label" for="<?= $id ?>-tags">Tags (one per line)</label>
-                                <textarea class="form-control form-control-sm" id="<?= $id ?>-tags" name="tags" rows="2" placeholder="subject:train"><?= escapeHtml(implode("\n", $item['tags'])) ?></textarea>
+                                <textarea class="form-control form-control-sm<?= $draft !== null ? ' is-invalid' : '' ?>" id="<?= $id ?>-tags" name="tags" rows="2" placeholder="subject:train" <?= $draft !== null ? 'aria-invalid="true" aria-describedby="' . $id . '-tags-error" autofocus' : '' ?>><?= "\n" . escapeHtml($tagText) ?></textarea>
+                                <?php if ($draft !== null) { ?>
+                                    <p class="invalid-feedback mb-0" id="<?= $id ?>-tags-error"><?= escapeHtml($draft['message']) ?></p>
+                                <?php } ?>
                             </div>
                             <button class="btn btn-sm btn-primary" type="submit">Save</button>
                         </form>
@@ -130,7 +138,7 @@ function renderGalleryCards(array $files, array $annotations, array $filters, ar
 
 function parseGalleryTags(string $tags): array
 {
-    return array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $tags)), static fn ($tag) => $tag !== ''));
+    return array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $tags)), static fn ($tag) => $tag !== '');
 }
 
 function handleGalleryBulkEdit(string $directory, array $filters, array $terms): void
@@ -285,7 +293,10 @@ function renderExternalMoveReport(array $filters, ?array $report, ?string $error
                 </details>
             <?php } ?>
             <?php foreach ($report['review'] as $record) { ?>
-                <?php $candidateList = 'move-candidates-' . $record['id']; ?>
+                <?php
+                $recordId = escapeHtml((string) $record['id']);
+                $candidateList = 'move-candidates-' . $recordId;
+                ?>
                 <section class="card card-body mb-3">
                     <h2 class="h6 text-break"><?= escapeHtml($record['path']) ?></h2>
                     <p><?= escapeHtml($record['reason']) ?></p>
@@ -297,10 +308,10 @@ function renderExternalMoveReport(array $filters, ?array $report, ?string $error
                         </ul>
                     <?php } ?>
                     <form method="post" action="<?= escapeHtml($url) ?>">
-                        <input type="hidden" name="record" value="<?= $record['id'] ?>">
+                        <input type="hidden" name="record" value="<?= $recordId ?>">
                         <input type="hidden" name="source" value="<?= escapeHtml($record['path']) ?>">
-                        <label class="form-label" for="move-target-<?= $record['id'] ?>">File path relative to the library</label>
-                        <input class="form-control mb-2" id="move-target-<?= $record['id'] ?>" name="destination" list="<?= $candidateList ?>" required>
+                        <label class="form-label" for="move-target-<?= $recordId ?>">File path relative to the library</label>
+                        <input class="form-control mb-2" id="move-target-<?= $recordId ?>" name="destination" list="<?= $candidateList ?>" required>
                         <datalist id="<?= $candidateList ?>">
                             <?php foreach ($record['candidates'] as $path) { ?>
                                 <option value="<?= escapeHtml($path) ?>"></option>
@@ -349,6 +360,7 @@ $suggestRequest = isset($_GET['suggest']);
 $viewerEdit = $_SERVER['REQUEST_METHOD'] === 'POST' && ($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json';
 $jsonRequest = $batchRequest || $suggestRequest || $viewerEdit;
 $searchError = null;
+$tagFormError = null;
 try {
     $terms = gallerySearchTerms($filters);
 } catch (InvalidArgumentException $exception) {
@@ -420,6 +432,20 @@ try {
         header('Location: ' . galleryUrl($filters, $changes) . '#media-' . hash('sha256', $file), true, 303);
         return;
     }
+} catch (InvalidMediaTag $exception) {
+    $message = 'Line ' . ($exception->tagKey + 1) . ' — ' . $exception->getMessage();
+    if ($viewerEdit) {
+        sendGalleryJson(['message' => $message, 'error' => 'invalid-tags'], 400);
+        return;
+    }
+    $tagFormError = [
+        'file' => $_POST['file'],
+        'favorite' => ($_POST['favorite'] ?? '0') === '1',
+        'rating' => $_POST['rating'],
+        'tags' => $_POST['tags'],
+        'message' => $message,
+    ];
+    http_response_code(400);
 } catch (DomainException $exception) {
     if ($jsonRequest) {
         stopRequest(409, $exception->getMessage());
@@ -432,9 +458,12 @@ if ($error === null && isset($filters['random']) && !isset($filters['seed'])) {
     return;
 }
 
-[$files, $folders, $page, $pageCount, $annotations, $cursor, $tagRevision] = $searchError === null
+[$files, $folders, $page, $pageCount, $annotations, $cursor, $tagRevision, $resultCount] = $searchError === null
     ? loadMediaGallery($libraryDirectory, $filters, $terms)
-    : [[], gatherMediaFolders($libraryDirectory), 1, 0, [], null, ''];
+    : [[], gatherMediaFolders($libraryDirectory), 1, 0, [], null, '', 0];
+if ($tagFormError !== null && !in_array($tagFormError['file'], $files, true)) {
+    $error = $tagFormError['message'] . ' The clip is no longer on this page.';
+}
 $searchText = $legacyFilters && $searchError === null ? formatGallerySearch($terms) : ($filters['query'] ?? '');
 $selectedFolder = $filters['folder'] ?? '';
 $selectedDirectory = $selectedFolder === '' ? null : resolveLibraryPath($libraryDirectory, $selectedFolder);
@@ -442,6 +471,8 @@ $subfolders = $selectedDirectory !== null && is_dir($selectedDirectory) ? gather
 [$favoritesOnly, $favoritesUrl] = galleryStatusShortcut($filters, $terms, 'favorite');
 [$markedOnly, $markedUrl] = galleryStatusShortcut($filters, $terms, 'marked');
 $resetOrder = ['random' => null, 'seed' => null, 'newest' => null, 'oldest' => null, 'page' => null];
+$sortOrder = gallerySortOrder($filters);
+$sortOptions = ['filename' => 'Filename', 'newest' => 'Newest', 'oldest' => 'Oldest', 'random' => 'Randomize'];
 $notice = match ($_GET['notice'] ?? '') {
     'moved' => 'File moved or renamed.',
     'mark' => 'File marked for deletion.',
@@ -467,11 +498,11 @@ unset($bulkDatabase);
 <body>
     <header class="py-3 mb-3 border-bottom">
         <div class="container d-flex gap-3 align-items-center flex-wrap">
-            <div class="dropdown">
+            <div class="dropdown gallery-folder-picker">
                 <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                     <?= escapeHtml($filters['folder'] ?? 'All folders') ?>
                 </button>
-                <ul class="dropdown-menu">
+                <ul class="dropdown-menu gallery-folder-menu">
                     <li><a class="dropdown-item" href="<?= escapeHtml(galleryUrl($filters, ['folder' => null, 'page' => null])) ?>">All folders</a></li>
                     <?php foreach ($folders as $folder) { ?>
                         <li><a class="dropdown-item" href="<?= escapeHtml(galleryUrl($filters, ['folder' => $folder, 'page' => null])) ?>"><?= escapeHtml($folder) ?></a></li>
@@ -488,12 +519,16 @@ unset($bulkDatabase);
                 </ul>
             </div>
             <div class="dropdown">
-                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Sort</button>
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    Sort · <?= $sortOrder === 'random' ? 'Randomized' : $sortOptions[$sortOrder] ?>
+                </button>
                 <ul class="dropdown-menu">
-                    <li><a class="dropdown-item" href="<?= escapeHtml(galleryUrl($filters, $resetOrder)) ?>">Filename</a></li>
-                    <li><a class="dropdown-item" href="<?= escapeHtml(galleryUrl($filters, array_replace($resetOrder, ['newest' => '']))) ?>">Newest</a></li>
-                    <li><a class="dropdown-item" href="<?= escapeHtml(galleryUrl($filters, array_replace($resetOrder, ['oldest' => '']))) ?>">Oldest</a></li>
-                    <li><a class="dropdown-item" href="<?= escapeHtml(galleryUrl($filters, array_replace($resetOrder, ['random' => '']))) ?>">Randomize</a></li>
+                    <?php foreach ($sortOptions as $order => $label) { ?>
+                        <?php $sortFilters = $order === 'filename' ? $resetOrder : array_replace($resetOrder, [$order => '']); ?>
+                        <li>
+                            <a class="dropdown-item<?= $order === $sortOrder ? ' active' : '' ?>" <?= $order === $sortOrder ? 'aria-current="true"' : '' ?> href="<?= escapeHtml(galleryUrl($filters, $sortFilters)) ?>"><?= $label ?></a>
+                        </li>
+                    <?php } ?>
                 </ul>
             </div>
             <form class="d-flex flex-grow-1 flex-wrap gap-2" role="search" action="/" method="get">
@@ -540,7 +575,7 @@ unset($bulkDatabase);
             <a class="btn btn-sm btn-outline-secondary" href="<?= escapeHtml(galleryUrl($filters, [], '/duplicates')) ?>">Find duplicates</a>
             <form method="post" action="<?= escapeHtml(galleryUrl($filters, ['page' => null])) ?>">
                 <button class="btn btn-sm btn-outline-secondary" name="action" value="scan-external" type="submit" aria-describedby="scan-scope">Scan for moves</button>
-                <small class="text-body-secondary" id="scan-scope"><?= escapeHtml($filters['folder'] ?? 'All folders') ?> and subfolders</small>
+                <small class="text-body-secondary text-break" id="scan-scope"><?= escapeHtml($filters['folder'] ?? 'All folders') ?> and subfolders</small>
             </form>
             <?php if ($searchError === null) { ?>
                 <?php foreach ($terms as $index => $term) { ?>
@@ -567,8 +602,25 @@ unset($bulkDatabase);
         <?php } elseif ($notice !== null) { ?>
             <p class="alert alert-success" role="status"><?= escapeHtml($notice) ?></p>
         <?php } ?>
+        <div class="d-flex flex-wrap align-items-center gap-3">
+            <p class="text-body-secondary mb-3" id="gallery-result-count" <?= !$files ? 'hidden' : '' ?>>
+                <?= number_format($resultCount) ?> <?= $resultCount === 1 ? 'result' : 'results' ?>
+            </p>
+            <div class="form-check form-switch mb-3" id="gallery-gif-controls" hidden>
+                <input class="form-check-input" id="gallery-animate-gifs" type="checkbox" role="switch">
+                <label class="form-check-label" for="gallery-animate-gifs">Animate GIF previews</label>
+            </div>
+        </div>
         <?php if (!$files && $searchError === null) { ?>
-            <p class="text-body-secondary">No media matches this view.</p>
+            <?php if ($terms) { ?>
+                <p class="text-body-secondary">No media matches your filters.</p>
+                <a class="btn btn-sm btn-outline-light mb-3" href="<?= escapeHtml(gallerySearchUrl($filters, [])) ?>">Clear filters</a>
+            <?php } elseif ($selectedFolder !== '') { ?>
+                <p class="text-body-secondary">No supported media in this folder or its subfolders.</p>
+                <a class="btn btn-sm btn-outline-light mb-3" href="<?= escapeHtml(galleryUrl($filters, ['folder' => null, 'page' => null])) ?>">Browse all folders</a>
+            <?php } else { ?>
+                <p class="text-body-secondary">No supported media in this library.</p>
+            <?php } ?>
         <?php } elseif ($files) { ?>
             <datalist id="move-folders">
                 <?php foreach (gatherMediaFolders($libraryDirectory, true) as $folder) { ?>
@@ -613,7 +665,7 @@ unset($bulkDatabase);
             <div id="bulk-move-report" class="mt-2" hidden></div>
         </section>
         <div class="row g-3" id="gallery-grid" data-view-url="<?= escapeHtml(galleryUrl($filters)) ?>" data-cursor="<?= escapeHtml($cursor ?? '') ?>" data-tag-revision="<?= escapeHtml($tagRevision) ?>">
-            <?php renderGalleryCards($files, $annotations, $filters, $terms); ?>
+            <?php renderGalleryCards($files, $annotations, $filters, $terms, $tagFormError); ?>
         </div>
         <?php if ($pageCount > 1) { ?>
             <nav class="mt-3" id="gallery-pages" aria-label="Media pages">
@@ -676,6 +728,7 @@ unset($bulkDatabase);
                 <form id="viewer-tag-editor" class="mt-2" hidden>
                     <label for="viewer-tag-input" class="form-label">Tags (one per line)</label>
                     <textarea id="viewer-tag-input" rows="3" class="form-control"></textarea>
+                    <p class="invalid-feedback mb-0" id="viewer-tags-error" role="alert" hidden></p>
                     <div class="viewer-actions mt-2">
                         <button type="submit" class="btn btn-sm btn-primary" id="viewer-save-tags">Save tags</button>
                         <button type="button" class="btn btn-sm btn-outline-light" id="viewer-cancel-tags">Cancel</button>

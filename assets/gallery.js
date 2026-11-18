@@ -3,6 +3,10 @@
 
     const byId = id => document.getElementById(id);
     const grid = byId('gallery-grid');
+    const resultCount = byId('gallery-result-count');
+    const gifControls = byId('gallery-gif-controls');
+    const animateGifs = byId('gallery-animate-gifs');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const more = byId('gallery-more');
     const loadButton = byId('gallery-load');
     const gridStatus = byId('gallery-status');
@@ -23,6 +27,7 @@
     const editTags = byId('viewer-edit-tags');
     const tagEditor = byId('viewer-tag-editor');
     const tagInput = byId('viewer-tag-input');
+    const tagError = byId('viewer-tags-error');
     const saveTags = byId('viewer-save-tags');
     const viewerStatus = byId('viewer-status');
     const viewerError = byId('viewer-error');
@@ -38,6 +43,7 @@
     const bulkReport = byId('bulk-move-report');
     const bulkStatus = byId('bulk-status');
     const bulkSelection = new Set();
+    const tagDrafts = new WeakMap();
     const viewUrl = new URL(grid.dataset.viewUrl, location.href);
     const requests = new AbortController();
 
@@ -50,7 +56,7 @@
     let opener = null;
     let openerIndex = 0;
     let scrollPosition = null;
-    let saving = false;
+    let saving = null;
     let waitingForNext = false;
     let selecting = false;
     let bulkBusy = false;
@@ -67,6 +73,55 @@
         element.hidden = !message;
     }
 
+    function showGifStill(gif) {
+        if (!gif.naturalWidth || !gif.naturalHeight || gif.nextElementSibling instanceof HTMLCanvasElement) {
+            return;
+        }
+        const still = document.createElement('canvas');
+        const scale = Math.min(1, 480 / Math.max(gif.naturalWidth, gif.naturalHeight));
+        still.width = Math.max(1, Math.round(gif.naturalWidth * scale));
+        still.height = Math.max(1, Math.round(gif.naturalHeight * scale));
+        const context = still.getContext('2d');
+        if (context) {
+            // Drawing an animated image to a canvas uses its first frame.
+            context.drawImage(gif, 0, 0, still.width, still.height);
+            still.setAttribute('aria-hidden', 'true');
+            gif.after(still);
+        }
+    }
+
+    function updateGifControls() {
+        gifControls.hidden = !grid.querySelector('.gallery-gif');
+    }
+
+    function updateGifAnimation() {
+        grid.dataset.gifsPaused = String(!animateGifs.checked);
+        if (!animateGifs.checked) {
+            for (const gif of grid.querySelectorAll('.gallery-gif')) {
+                if (gif.complete) {
+                    showGifStill(gif);
+                }
+            }
+        }
+    }
+
+    function followMotionPreference() {
+        animateGifs.checked = !reducedMotion.matches;
+        updateGifAnimation();
+    }
+
+    function setTagFieldError(field, feedback, message) {
+        setMessage(feedback, message);
+        field.classList.toggle('is-invalid', Boolean(message));
+        if (message) {
+            field.setAttribute('aria-invalid', 'true');
+            field.setAttribute('aria-describedby', feedback.id);
+        } else {
+            field.removeAttribute('aria-invalid');
+            field.removeAttribute('aria-describedby');
+        }
+    }
+
     function showMore(message = '', label = 'Load more') {
         more.hidden = false;
         setMessage(gridStatus, message);
@@ -78,6 +133,7 @@
 
     function markViewStale() {
         stale = true;
+        resultCount.hidden = true;
         observer?.disconnect();
         showMore('Results have changed.');
         updateNavigation();
@@ -195,6 +251,7 @@
             }
             grid.append(template.content);
             updateBulkSelection();
+            updateGifControls();
             cursor = batch.cursor;
             showMore(cursor ? '' : 'End of results.');
             if (cursor) {
@@ -230,26 +287,31 @@
         container.replaceChildren(...badges);
     }
 
+    function savedCardTags(card) {
+        return Array.from(card.querySelector('[data-tag-badges]').children, badge => badge.textContent);
+    }
+
     function showViewerDetails() {
         if (!selected) {
             return;
         }
-        const details = selected.querySelector('[data-card-details]').elements;
-        favorite.setAttribute('aria-pressed', String(details.favorite.checked));
-        favorite.textContent = details.favorite.checked ? 'Favorited' : 'Favorite';
-        rating.value = details.rating.value;
-        renderTags(tags, details.tags.value.split('\n').filter(Boolean));
+        const favorited = !selected.querySelector('[data-favorite-badge]').hidden;
+        favorite.setAttribute('aria-pressed', String(favorited));
+        favorite.textContent = favorited ? 'Favorited' : 'Favorite';
+        rating.value = selected.querySelector('[data-rating-badge]').dataset.rating;
+        renderTags(tags, savedCardTags(selected));
         const inheritedNames = Array.from(selected.querySelector('[data-inherited-tags]').children, badge => badge.textContent);
         renderTags(inheritedTags, inheritedNames);
         inherited.hidden = inheritedNames.length === 0;
         for (const control of [favorite, rating, saveTags]) {
-            control.setAttribute('aria-disabled', String(saving));
+            control.setAttribute('aria-disabled', String(saving !== null));
         }
     }
 
     function closeTagEditor(restoreFocus = false) {
         tagEditor.hidden = true;
         tagInput.value = '';
+        setTagFieldError(tagInput, tagError, '');
         editTags.setAttribute('aria-expanded', 'false');
         if (restoreFocus) {
             editTags.focus();
@@ -258,7 +320,7 @@
 
     function openTagEditor() {
         if (tagEditor.hidden) {
-            tagInput.value = selected.querySelector('[data-card-details]').elements.tags.value;
+            tagInput.value = tagDrafts.get(selected) ?? savedCardTags(selected).join('\n');
             tagEditor.hidden = false;
             editTags.setAttribute('aria-expanded', 'true');
         }
@@ -326,13 +388,17 @@
     }
 
     function updateCardDetails(card, item, tagLinks) {
-        const fields = card.querySelector('[data-card-details]').elements;
-        fields.favorite.checked = item.favorite;
-        fields.rating.value = item.rating ?? '';
-        fields.tags.value = item.tags.join('\n');
+        const form = card.querySelector('[data-card-details]');
+        if (!form.hasAttribute('data-card-draft')) {
+            const fields = form.elements;
+            fields.favorite.checked = item.favorite;
+            fields.rating.value = item.rating ?? '';
+            fields.tags.value = item.tags.join('\n');
+        }
         card.querySelector('[data-favorite-badge]').hidden = !item.favorite;
         const stars = card.querySelector('[data-rating-badge]');
         stars.hidden = item.rating === null;
+        stars.dataset.rating = item.rating ?? '';
         stars.textContent = '★'.repeat(item.rating ?? 0);
         stars.setAttribute('aria-label', `${item.rating ?? 0} out of 5 stars`);
         renderTags(card.querySelector('[data-tag-badges]'), item.tags, tagLinks);
@@ -493,6 +559,7 @@
                 card.remove();
             }
         }
+        updateGifControls();
         bulkReport.replaceChildren(list);
         bulkReport.hidden = false;
         const counts = `${completed} completed · ${failed} failed · ${remaining} remaining`;
@@ -636,8 +703,11 @@
             return;
         }
         const card = selected;
-        saving = true;
+        saving = { card, action };
         showViewerDetails();
+        if (action === 'tags') {
+            setTagFieldError(tagInput, tagError, '');
+        }
         setMessage(viewerError, '');
         setMessage(viewerStatus, 'Saving…');
         try {
@@ -655,19 +725,37 @@
                 return;
             }
             if (!response.ok) {
+                if (action === 'tags' && result.error === 'invalid-tags') {
+                    if (selected === card && dialog.open) {
+                        if (viewerStatus.textContent === 'Saving…') {
+                            setMessage(viewerStatus, '');
+                        }
+                        if (!tagEditor.hidden && tagInput.value === value) {
+                            setTagFieldError(tagInput, tagError, result.message);
+                            if (tagEditor.contains(document.activeElement)) {
+                                tagInput.focus();
+                            }
+                        }
+                    }
+                    return;
+                }
                 throw new Error(result.message || 'Could not save the change.');
             }
             updateCardDetails(card, result.item, result.tagLinks);
+            if (action === 'tags' && tagDrafts.get(card) === value) {
+                tagDrafts.delete(card);
+            }
             if (!result.matchesView) {
                 markViewStale();
             } else {
                 document.dispatchEvent(new Event('gallery:results-changed'));
             }
             if (selected === card) {
-                if (action === 'tags' && !tagEditor.hidden) {
-                    closeTagEditor(true);
+                const newerTagDraft = action === 'tags' && tagDrafts.has(card);
+                if (action === 'tags' && !newerTagDraft && !tagEditor.hidden) {
+                    closeTagEditor(tagEditor.contains(document.activeElement));
                 }
-                setMessage(viewerStatus, 'Saved.');
+                setMessage(viewerStatus, newerTagDraft ? 'Tags saved. Newer edits are still unsaved.' : 'Saved.');
             }
         } catch (error) {
             if (!inactive && selected === card) {
@@ -675,7 +763,7 @@
                 setMessage(viewerError, error instanceof TypeError ? 'Could not save the change. Try again.' : error.message);
             }
         } finally {
-            saving = false;
+            saving = null;
             showViewerDetails();
         }
     }
@@ -731,11 +819,27 @@
         observer?.observe(more);
     }
 
+    grid.addEventListener('load', event => {
+        if (!animateGifs.checked && event.target.matches('.gallery-gif')) {
+            showGifStill(event.target);
+        }
+    }, true);
+    animateGifs.addEventListener('change', updateGifAnimation);
+    reducedMotion.addEventListener('change', followMotionPreference, { signal: requests.signal });
+    updateGifControls();
+    followMotionPreference();
+
     grid.addEventListener('error', event => {
         if (event.target instanceof HTMLImageElement && !inactive) {
             probeLibrary(event.target.src);
         }
     }, true);
+    grid.addEventListener('input', event => {
+        const field = event.target;
+        if (field.matches('[data-card-draft] textarea[aria-invalid="true"]')) {
+            setTagFieldError(field, byId(field.getAttribute('aria-describedby')), '');
+        }
+    });
 
     if (typeof dialog.showModal === 'function') {
         grid.addEventListener('click', event => {
@@ -753,7 +857,20 @@
     favorite.addEventListener('click', toggleFavorite);
     rating.addEventListener('change', () => saveViewerChange('rating', rating.value));
     editTags.addEventListener('click', openTagEditor);
-    byId('viewer-cancel-tags').addEventListener('click', () => closeTagEditor(true));
+    byId('viewer-cancel-tags').addEventListener('click', () => {
+        tagDrafts.delete(selected);
+        closeTagEditor(true);
+    });
+    tagInput.addEventListener('input', () => {
+        setTagFieldError(tagInput, tagError, '');
+        const savedTags = savedCardTags(selected).join('\n');
+        const tagsAreSaving = saving?.card === selected && saving.action === 'tags';
+        if (tagInput.value === savedTags && !tagsAreSaving) {
+            tagDrafts.delete(selected);
+        } else {
+            tagDrafts.set(selected, tagInput.value);
+        }
+    });
     tagEditor.addEventListener('submit', event => {
         event.preventDefault();
         saveViewerChange('tags', tagInput.value);
@@ -788,6 +905,9 @@
         }
     });
     dialog.addEventListener('close', () => {
+        if (dialog.open) {
+            return;
+        }
         document.documentElement.classList.remove('viewer-open');
         releaseMedia();
         closeTagEditor();

@@ -92,7 +92,7 @@ try {
     );
 
     $assetResponse = "echo match (\$route) {\n";
-    foreach (['bootstrap.min.css', 'video-js.css', 'bootstrap.bundle.min.js', 'video.min.js', 'gallery.css', 'gallery.js', 'search.js', 'duplicate-review.js'] as $asset) {
+    foreach (['bootstrap.min.css', 'bootstrap.bundle.min.js', 'gallery.css', 'gallery.js', 'search.js', 'duplicate-review.js'] as $asset) {
         $path = 'assets/' . $asset;
         $assetResponse .= '            ' . var_export('/' . $path, true) . ' => '
             . var_export(readBundleFile($path), true) . ",\n";

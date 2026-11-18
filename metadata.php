@@ -13,6 +13,14 @@ class MediaLibraryUnavailable extends RuntimeException
 {
 }
 
+class InvalidMediaTag extends InvalidArgumentException
+{
+    public function __construct(string $message, public readonly int|string $tagKey)
+    {
+        parent::__construct($message);
+    }
+}
+
 function openMediaMetadataDatabase(string $libraryDirectory, bool $write = false): ?PDO
 {
     clearstatcache(true);
@@ -171,23 +179,23 @@ function validateMediaMetadataPath(string $mediaPath): void
 function normalizeMediaMetadataTags(array $tags): array
 {
     if (count($tags) > MEDIA_METADATA_MAX_TAGS) {
-        throw new InvalidArgumentException('A file can have up to ' . MEDIA_METADATA_MAX_TAGS . ' tags.');
+        throw new InvalidMediaTag('A file can have up to ' . MEDIA_METADATA_MAX_TAGS . ' tags.', array_keys($tags)[MEDIA_METADATA_MAX_TAGS]);
     }
 
     $normalized = [];
-    foreach ($tags as $tag) {
+    foreach ($tags as $index => $tag) {
         if (!is_string($tag) || preg_match('/[\x00-\x1F\x7F]/u', $tag) !== 0) {
-            throw new InvalidArgumentException('Tags must contain valid text without control characters.');
+            throw new InvalidMediaTag('Tags must contain valid text without control characters.', $index);
         }
 
         $parts = array_map('trim', explode(':', $tag, 2));
         if (in_array('', $parts, true)) {
-            throw new InvalidArgumentException('A tag and its optional namespace must have a name.');
+            throw new InvalidMediaTag('A tag and its optional namespace must have a name.', $index);
         }
 
         $tag = implode(':', $parts);
         if (!preg_match('/\A.{1,' . MEDIA_METADATA_MAX_TAG_LENGTH . '}\z/us', $tag)) {
-            throw new InvalidArgumentException('A tag can be up to ' . MEDIA_METADATA_MAX_TAG_LENGTH . ' characters.');
+            throw new InvalidMediaTag('A tag can be up to ' . MEDIA_METADATA_MAX_TAG_LENGTH . ' characters.', $index);
         }
 
         $key = strtolower($tag);

@@ -349,6 +349,16 @@ function galleryFilters(array $input): array
     return $filters;
 }
 
+function gallerySortOrder(array $filters): string
+{
+    return match (true) {
+        isset($filters['random']) => 'random',
+        isset($filters['newest']) => 'newest',
+        isset($filters['oldest']) => 'oldest',
+        default => 'filename',
+    };
+}
+
 function queryMediaGallery(string $directory, array $filters, array $terms): array
 {
     $folder = resolveLibraryPath($directory, $filters['folder'] ?? '');
@@ -358,10 +368,11 @@ function queryMediaGallery(string $directory, array $filters, array $terms): arr
 
     $paths = gatherMediaFiles($folder);
     sort($paths, SORT_STRING);
-    if (isset($filters['random'])) {
+    $order = gallerySortOrder($filters);
+    if ($order === 'random') {
         $paths = seeded_shuffle($paths, (int) ($filters['seed'] ?? 0));
-    } elseif (isset($filters['newest']) || isset($filters['oldest'])) {
-        $paths = sort_by_time($paths, isset($filters['newest']) ? SORT_DESC : SORT_ASC);
+    } elseif ($order !== 'filename') {
+        $paths = sort_by_time($paths, $order === 'newest' ? SORT_DESC : SORT_ASC);
     }
 
     $pathTerms = [];
@@ -389,12 +400,10 @@ function galleryFingerprint(string $directory, array $filters, array $terms, arr
 {
     $keys = array_map('gallerySearchTermKey', $terms);
     sort($keys, SORT_STRING);
-    $order = match (true) {
-        isset($filters['random']) => ['random', (int) ($filters['seed'] ?? 0)],
-        isset($filters['newest']) => ['newest'],
-        isset($filters['oldest']) => ['oldest'],
-        default => ['filename'],
-    };
+    $order = [gallerySortOrder($filters)];
+    if ($order[0] === 'random') {
+        $order[] = (int) ($filters['seed'] ?? 0);
+    }
     return hash('sha256', serialize([$directory, $filters['folder'] ?? '', $order, $keys, $tagRevision]) . "\0" . implode("\0", $files));
 }
 
@@ -437,13 +446,14 @@ function loadMediaGallery(string $directory, array $filters, ?array $terms = nul
     $terms ??= gallerySearchTerms($filters);
     $tagRevision = tagCatalogRevision($directory);
     [$files, $annotations] = queryMediaGallery($directory, $filters, $terms);
-    $pageCount = (int) ceil(count($files) / ITEMS_PER_PAGE);
+    $resultCount = count($files);
+    $pageCount = (int) ceil($resultCount / ITEMS_PER_PAGE);
     $page = max(1, min((int) ($filters['page'] ?? 1), $pageCount));
     $offset = ($page - 1) * ITEMS_PER_PAGE;
     $pageFiles = array_slice($files, $offset, ITEMS_PER_PAGE);
     $annotations ??= getMediaMetadata($directory, $pageFiles);
     $cursor = nextGalleryCursor(galleryFingerprint($directory, $filters, $terms, $files, $tagRevision), $files, $offset);
-    return [$pageFiles, gatherMediaFolders($directory), $page, $pageCount, $annotations, $cursor, $tagRevision];
+    return [$pageFiles, gatherMediaFolders($directory), $page, $pageCount, $annotations, $cursor, $tagRevision, $resultCount];
 }
 
 function galleryTagSuggestions(string $directory, array $filters, array $terms): array

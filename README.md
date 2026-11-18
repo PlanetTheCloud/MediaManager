@@ -44,9 +44,7 @@ The `loader.php` is the main logic file where all the processing happens. At the
 │   ├── duplicate-review.js
 │   ├── gallery.css
 │   ├── gallery.js
-│   ├── search.js
-│   ├── video-js.css
-│   └── video.min.js
+│   └── search.js
 ├── build.php
 ├── bulk-editing.php
 ├── bulk-moves.php
@@ -65,8 +63,7 @@ The `loader.php` is the main logic file where all the processing happens. At the
 ```
 
 ## Dependencies
-- Bootstrap - v5.3.0-alpha3
-- VideoJS - v4.0.1
+- Bootstrap 5.3.9
 
 ## Supported Formats
 The following extension are supported:
@@ -103,7 +100,11 @@ In the gallery, open **Saved views → Save current view**, enter a name, and sa
 
 The grid loads more results as you scroll. Use **Load more** to request a batch manually or retry a failed load. Numbered pages are available with JavaScript disabled.
 
+Use **Animate GIF previews** to switch between animation and still frames on the current gallery page. With reduced motion enabled in your system settings, the gallery starts with still previews.
+
 Open a tile to view it and use **Fullscreen** to expand the viewer. Use the arrow keys to move between clips, **Space** to play or pause, **F** to favorite, **1–5** to rate, **0** to clear the rating, and **T** to edit tags. **Esc** closes the active editor or viewer. Closing the viewer returns you to the opening card.
+
+Tag drafts stay with each clip while the gallery page is open. Reopen **Edit tags** to resume a draft, choose **Save tags** to save it, or choose **Cancel** to discard it.
 
 ## Bulk editing
 

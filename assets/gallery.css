@@ -1,3 +1,20 @@
+[data-bs-theme="dark"] .btn-outline-secondary {
+    --bs-btn-color: var(--bs-gray-500);
+    --bs-btn-border-color: var(--bs-gray-500);
+    --bs-btn-hover-color: var(--bs-body-bg);
+    --bs-btn-hover-bg: var(--bs-gray-500);
+    --bs-btn-hover-border-color: var(--bs-gray-500);
+    --bs-btn-focus-shadow-rgb: 173, 181, 189;
+    --bs-btn-active-color: var(--bs-body-bg);
+    --bs-btn-active-bg: var(--bs-gray-500);
+    --bs-btn-active-border-color: var(--bs-gray-500);
+}
+
+[data-bs-theme="dark"] .btn-outline-danger {
+    --bs-btn-color: var(--bs-danger-text-emphasis);
+    --bs-btn-border-color: var(--bs-danger-text-emphasis);
+}
+
 .gallery-tile {
     position: relative;
     display: grid;
@@ -11,12 +28,38 @@
     text-decoration: none;
 }
 
-.gallery-tile img {
+.gallery-tile .gallery-gif,
+.gallery-tile canvas {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: contain;
+}
+
+.gallery-gif {
+    visibility: var(--gallery-gif-visibility, visible);
+}
+
+.gallery-tile canvas,
+.gallery-gif-label {
+    display: var(--gallery-gif-still-display, none);
+}
+
+.gallery-tile canvas ~ .gallery-gif-label {
+    display: none;
+}
+
+#gallery-grid[data-gifs-paused="true"] {
+    --gallery-gif-visibility: hidden;
+    --gallery-gif-still-display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #gallery-grid:not([data-gifs-paused]) {
+        --gallery-gif-visibility: hidden;
+        --gallery-gif-still-display: block;
+    }
 }
 
 .gallery-play {
@@ -163,6 +206,24 @@ html.viewer-open {
 .gallery-search {
     position: relative;
     min-width: min(100%, 15rem);
+}
+
+.gallery-folder-picker,
+.gallery-folder-picker > .dropdown-toggle {
+    max-width: 100%;
+}
+
+.gallery-folder-picker > .dropdown-toggle,
+.gallery-folder-menu .dropdown-item {
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.gallery-folder-menu {
+    max-width: min(24rem, calc(100vw - 3rem));
+    max-height: min(26rem, 55vh);
+    overflow-y: auto;
 }
 
 .saved-views-menu {

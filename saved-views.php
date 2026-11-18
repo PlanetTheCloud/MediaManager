@@ -19,7 +19,8 @@ function readSavedViews(?PDO $database): array
     if ($database === null || getMediaMetadataSchemaVersion($database) < 7) {
         return [];
     }
-    return $database->query('SELECT id, name, filters FROM saved_views ORDER BY name')->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+    $views = $database->query('SELECT id, name, filters FROM saved_views ORDER BY name')->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+    return array_filter($views, static fn ($id) => is_int($id) && $id > 0, ARRAY_FILTER_USE_KEY);
 }
 
 function savedViewName(mixed $value): string
@@ -156,10 +157,10 @@ function renderSavedViews(array $filters, array $views, string $url, ?string $er
 {
     $back = escapeHtml(galleryUrl($filters));
     $actionUrl = escapeHtml($url);
-    $sort = match (true) {
-        isset($filters['random']) => 'Randomized',
-        isset($filters['newest']) => 'Newest first',
-        isset($filters['oldest']) => 'Oldest first',
+    $sort = match (gallerySortOrder($filters)) {
+        'random' => 'Randomized',
+        'newest' => 'Newest first',
+        'oldest' => 'Oldest first',
         default => 'Filename',
     };
     ?>
@@ -212,15 +213,18 @@ function renderSavedViews(array $filters, array $views, string $url, ?string $er
             <?php } else { ?>
                 <ul class="list-group">
                     <?php foreach ($views as $id => $view) { ?>
-                        <?php $name = escapeHtml($view['name']); ?>
+                        <?php
+                        $name = escapeHtml($view['name']);
+                        $viewId = escapeHtml((string) $id);
+                        ?>
                         <li class="list-group-item d-flex flex-wrap align-items-end justify-content-between gap-2">
                             <a class="text-break align-self-center" href="<?= escapeHtml(galleryUrl($filters, ['open' => $id], '/views')) ?>"><?= $name ?></a>
                             <form method="post" action="<?= $actionUrl ?>" class="d-flex flex-wrap gap-2 align-items-end">
-                                <input type="hidden" name="view" value="<?= $id ?>">
+                                <input type="hidden" name="view" value="<?= $viewId ?>">
                                 <input type="hidden" name="expectedName" value="<?= $name ?>">
                                 <div>
-                                    <label class="visually-hidden" for="view-name-<?= $id ?>">Name for <?= $name ?></label>
-                                    <input class="form-control form-control-sm" id="view-name-<?= $id ?>" name="name" value="<?= $name ?>" required maxlength="<?= SAVED_VIEW_NAME_MAX_LENGTH ?>">
+                                    <label class="visually-hidden" for="view-name-<?= $viewId ?>">Name for <?= $name ?></label>
+                                    <input class="form-control form-control-sm" id="view-name-<?= $viewId ?>" name="name" value="<?= $name ?>" required maxlength="<?= SAVED_VIEW_NAME_MAX_LENGTH ?>">
                                 </div>
                                 <button class="btn btn-sm btn-outline-light" name="action" value="rename" aria-label="Rename <?= $name ?>">Rename</button>
                                 <button class="btn btn-sm btn-outline-danger" name="action" value="delete" formnovalidate aria-label="Delete <?= $name ?>">Delete</button>

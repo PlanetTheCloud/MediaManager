@@ -6,6 +6,8 @@ ini_set('log_errors', '0');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('Cross-Origin-Resource-Policy: same-origin');
+header("Content-Security-Policy: frame-ancestors 'none'");
+header('X-Frame-Options: DENY');
 
 function escapeHtml(string $value): string
 {
@@ -104,9 +106,7 @@ if ($method === 'POST') {
 
 $assets = [
     '/assets/bootstrap.min.css' => 'text/css',
-    '/assets/video-js.css' => 'text/css',
     '/assets/bootstrap.bundle.min.js' => 'text/javascript',
-    '/assets/video.min.js' => 'text/javascript',
     '/assets/gallery.css' => 'text/css',
     '/assets/gallery.js' => 'text/javascript',
     '/assets/search.js' => 'text/javascript',

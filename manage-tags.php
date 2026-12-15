@@ -81,11 +81,15 @@ function applyTagManagerChange(string $directory, string $action, int $tag, arra
 
 function handleTagManager(string $directory): void
 {
-    $folder = tagManagerText($_GET, 'folder');
+    $gallery = $_GET['gallery'] ?? ['folder' => tagManagerText($_GET, 'folder')];
+    if (!is_array($gallery)) {
+        throw new InvalidArgumentException('Invalid gallery filters.');
+    }
+    $gallery = galleryFilters($gallery);
     $query = trim(tagManagerText($_GET, 'q'));
     $tag = tagManagerId($_GET, 'tag');
     $ruleId = tagManagerId($_GET, 'rule');
-    $context = ['folder' => $folder, 'q' => $query, 'tag' => $tag, 'rule' => $ruleId];
+    $context = ['gallery' => $gallery, 'q' => $query, 'tag' => $tag, 'rule' => $ruleId];
     $url = tagManagerUrl($context);
     $notice = match ($_GET['notice'] ?? '') {
         'tag' => 'Tag changes saved.',
@@ -188,7 +192,7 @@ function handleTagManager(string $directory): void
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <h1 class="h3 mb-0">Manage tags</h1>
                 <nav class="d-flex gap-2" aria-label="Tag management">
-                    <a class="btn btn-outline-secondary" href="<?= escapeHtml($folder === '' ? '/' : '/?' . http_build_query(['folder' => $folder])) ?>">Back to gallery</a>
+                    <a class="btn btn-outline-secondary" href="<?= escapeHtml(galleryUrl($gallery)) ?>">Back to gallery</a>
                     <a class="btn btn-outline-light" href="#rules">Tagging rules</a>
                 </nav>
             </div>
@@ -197,13 +201,15 @@ function handleTagManager(string $directory): void
                 <section class="col-lg-7" aria-labelledby="tag-catalog">
                     <h2 class="h5" id="tag-catalog">Library tags</h2>
                     <form method="get" action="/tags" role="search" class="mb-3">
-                        <input type="hidden" name="folder" value="<?= escapeHtml($folder) ?>">
+                        <?php foreach ($gallery as $name => $value) { ?>
+                            <input type="hidden" name="gallery[<?= escapeHtml($name) ?>]" value="<?= escapeHtml($value) ?>">
+                        <?php } ?>
                         <label for="tag-query" class="form-label">Tag name or namespace</label>
                         <div class="input-group">
                             <input id="tag-query" name="q" type="search" class="form-control" value="<?= escapeHtml($query) ?>">
                             <button class="btn btn-outline-light">Search tags</button>
                             <?php if ($query !== '') { ?>
-                                <a class="btn btn-outline-secondary" href="<?= escapeHtml(tagManagerUrl(['folder' => $folder])) ?>">Clear</a>
+                                <a class="btn btn-outline-secondary" href="<?= escapeHtml(tagManagerUrl(['gallery' => $gallery])) ?>">Clear</a>
                             <?php } ?>
                         </div>
                     </form>
@@ -464,7 +470,7 @@ function renderTagRules(array $context, array $rules, array $runs, ?array $selec
                     <form method="post" action="<?= escapeHtml($url) ?>">
                         <?php if ($selected !== null) { ?><input type="hidden" name="token" value="<?= tagChangeToken($selected) ?>"><?php } ?>
                         <label for="rule-folder" class="form-label">Folder</label>
-                        <input id="rule-folder" class="form-control mb-1" name="folder" aria-describedby="rule-scope" value="<?= escapeHtml($fields['folder'] ?? $context['folder']) ?>">
+                        <input id="rule-folder" class="form-control mb-1" name="folder" aria-describedby="rule-scope" value="<?= escapeHtml($fields['folder'] ?? $context['gallery']['folder'] ?? '') ?>">
                         <p class="form-text" id="rule-scope">Use a library-relative path such as <code>trains/steam</code>. Leave blank for all folders. Subfolders are included.</p>
                         <label for="rule-needle" class="form-label">Filename contains</label>
                         <input id="rule-needle" class="form-control mb-1" name="value" aria-describedby="rule-matching" value="<?= escapeHtml($fields['needle'] ?? '') ?>" required>

@@ -44,6 +44,7 @@
     const bulkStatus = byId('bulk-status');
     const bulkSelection = new Set();
     const tagDrafts = new WeakMap();
+    const nearbyVideoTiles = new Set();
     const viewUrl = new URL(grid.dataset.viewUrl, location.href);
     const requests = new AbortController();
 
@@ -61,6 +62,7 @@
     let selecting = false;
     let bulkBusy = false;
     let bulkPreview = null;
+    let thumbnailJob = null;
 
     const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
         if (entries.some(entry => entry.isIntersecting)) {
@@ -68,26 +70,122 @@
         }
     }, { rootMargin: '0px 0px 240px' }) : null;
 
+    const thumbnailObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+            if (isIntersecting && target.isConnected) {
+                nearbyVideoTiles.add(target);
+            } else {
+                nearbyVideoTiles.delete(target);
+            }
+        }
+        if (thumbnailJob && !nearbyVideoTiles.has(thumbnailJob.tile)) {
+            thumbnailJob.controller.abort();
+        }
+        loadNextThumbnail();
+    }, { rootMargin: '160px 0px' }) : null;
+
     function setMessage(element, message) {
         element.textContent = message;
         element.hidden = !message;
     }
 
-    function showGifStill(gif) {
-        if (!gif.naturalWidth || !gif.naturalHeight || gif.nextElementSibling instanceof HTMLCanvasElement) {
-            return;
+    function drawStillFrame(media, width, height, maxSize) {
+        if (!width || !height) {
+            return null;
         }
         const still = document.createElement('canvas');
-        const scale = Math.min(1, 480 / Math.max(gif.naturalWidth, gif.naturalHeight));
-        still.width = Math.max(1, Math.round(gif.naturalWidth * scale));
-        still.height = Math.max(1, Math.round(gif.naturalHeight * scale));
+        const scale = Math.min(1, maxSize / Math.max(width, height));
+        still.width = Math.max(1, Math.round(width * scale));
+        still.height = Math.max(1, Math.round(height * scale));
         const context = still.getContext('2d');
-        if (context) {
-            // Drawing an animated image to a canvas uses its first frame.
-            context.drawImage(gif, 0, 0, still.width, still.height);
-            still.setAttribute('aria-hidden', 'true');
+        if (!context) {
+            return null;
+        }
+        context.drawImage(media, 0, 0, still.width, still.height);
+        still.setAttribute('aria-hidden', 'true');
+        return still;
+    }
+
+    function showGifStill(gif) {
+        if (gif.nextElementSibling instanceof HTMLCanvasElement) {
+            return;
+        }
+        // Drawing an animated image to a canvas uses its first frame.
+        const still = drawStillFrame(gif, gif.naturalWidth, gif.naturalHeight, 480);
+        if (still) {
             gif.after(still);
         }
+    }
+
+    function watchVideoTiles(container) {
+        if (thumbnailObserver) {
+            for (const tile of container.querySelectorAll('[data-open-media="video"]')) {
+                thumbnailObserver.observe(tile);
+            }
+        }
+    }
+
+    function loadVideoStill(url, signal) {
+        const preview = document.createElement('video');
+        preview.preload = 'auto';
+        const events = new AbortController();
+        return new Promise(resolve => {
+            const finish = frame => {
+                clearTimeout(timeout);
+                events.abort();
+                releaseVideoSource(preview);
+                resolve(frame);
+            };
+            const capture = () => {
+                if (preview.seeking || preview.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+                    return;
+                }
+                try {
+                    finish(drawStillFrame(preview, preview.videoWidth, preview.videoHeight, 320));
+                } catch {
+                    finish(null);
+                }
+            };
+            const timeout = setTimeout(() => finish(null), 5000);
+            const options = { signal: events.signal };
+            signal.addEventListener('abort', () => finish(null), options);
+            preview.addEventListener('loadedmetadata', () => {
+                if (Number.isFinite(preview.duration) && preview.seekable.length) {
+                    const time = Math.min(preview.duration * .1, 1, preview.seekable.end(0));
+                    if (time > preview.seekable.start(0)) {
+                        preview.currentTime = time;
+                    }
+                }
+                capture();
+            }, options);
+            preview.addEventListener('loadeddata', capture, options);
+            preview.addEventListener('seeked', capture, options);
+            preview.addEventListener('error', () => {
+                finish(null);
+                probeLibrary(url);
+            }, options);
+            preview.src = url;
+        });
+    }
+
+    async function loadNextThumbnail() {
+        if (inactive || document.hidden || dialog.open || thumbnailJob || !nearbyVideoTiles.size) {
+            return;
+        }
+        const [tile] = nearbyVideoTiles;
+        const controller = new AbortController();
+        thumbnailJob = { tile, controller };
+        const still = await loadVideoStill(tile.href, controller.signal);
+        thumbnailJob = null;
+        if (!controller.signal.aborted) {
+            thumbnailObserver.unobserve(tile);
+            nearbyVideoTiles.delete(tile);
+            if (still && tile.isConnected) {
+                still.className = 'gallery-video-still';
+                tile.prepend(still);
+            }
+        }
+        loadNextThumbnail();
     }
 
     function updateGifControls() {
@@ -140,12 +238,16 @@
         document.dispatchEvent(new Event('gallery:results-changed'));
     }
 
-    function releaseMedia() {
-        if (video.hasAttribute('src')) {
-            video.pause();
-            video.removeAttribute('src');
-            video.load();
+    function releaseVideoSource(element) {
+        if (element.hasAttribute('src')) {
+            element.pause();
+            element.removeAttribute('src');
+            element.load();
         }
+    }
+
+    function releaseMedia() {
+        releaseVideoSource(video);
         image.removeAttribute('src');
         video.hidden = true;
         image.hidden = true;
@@ -154,6 +256,12 @@
     function stopBrowsing() {
         inactive = true;
         observer?.disconnect();
+        thumbnailObserver?.disconnect();
+        nearbyVideoTiles.clear();
+        thumbnailJob?.controller.abort();
+        for (const still of grid.querySelectorAll('.gallery-video-still')) {
+            still.remove();
+        }
         requests.abort();
         bulkSelection.clear();
         bulkPreview = null;
@@ -249,6 +357,7 @@
                     cardIds.add(card.id);
                 }
             }
+            watchVideoTiles(template.content);
             grid.append(template.content);
             updateBulkSelection();
             updateGifControls();
@@ -353,6 +462,7 @@
         scrollPosition = [window.scrollX, window.scrollY];
         document.documentElement.classList.add('viewer-open');
         dialog.showModal();
+        thumbnailJob?.controller.abort();
         selectCard(card);
         title.focus({ preventScroll: true });
     }
@@ -556,6 +666,14 @@
         }
         for (const card of grid.children) {
             if (moved.has(card.dataset.file)) {
+                const tile = card.querySelector('[data-open-media="video"]');
+                if (tile) {
+                    thumbnailObserver?.unobserve(tile);
+                    nearbyVideoTiles.delete(tile);
+                    if (thumbnailJob?.tile === tile) {
+                        thumbnailJob.controller.abort();
+                    }
+                }
                 card.remove();
             }
         }
@@ -828,6 +946,7 @@
     reducedMotion.addEventListener('change', followMotionPreference, { signal: requests.signal });
     updateGifControls();
     followMotionPreference();
+    watchVideoTiles(grid);
 
     grid.addEventListener('error', event => {
         if (event.target instanceof HTMLImageElement && !inactive) {
@@ -920,6 +1039,7 @@
         }
         opener = null;
         scrollPosition = null;
+        loadNextThumbnail();
     });
     dialog.addEventListener('keydown', event => {
         if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
@@ -945,6 +1065,11 @@
 
     document.addEventListener('gallery:library-unavailable', clearUnavailableGallery);
     document.addEventListener('visibilitychange', async () => {
+        if (document.hidden) {
+            thumbnailJob?.controller.abort();
+        } else {
+            loadNextThumbnail();
+        }
         if (document.hidden || stale || inactive) {
             return;
         }

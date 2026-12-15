@@ -571,7 +571,7 @@ unset($bulkDatabase);
                     <li><a class="dropdown-item" href="<?= escapeHtml($savedViewsUrl) ?>#saved-view-list">Manage saved views</a></li>
                 </ul>
             </div>
-            <a class="btn btn-sm btn-outline-secondary" href="<?= escapeHtml(tagManagerUrl(['folder' => $selectedFolder])) ?>">Manage tags</a>
+            <a class="btn btn-sm btn-outline-secondary" href="<?= escapeHtml(tagManagerUrl(['gallery' => $filters])) ?>">Manage tags</a>
             <a class="btn btn-sm btn-outline-secondary" href="<?= escapeHtml(galleryUrl($filters, [], '/duplicates')) ?>">Find duplicates</a>
             <form method="post" action="<?= escapeHtml(galleryUrl($filters, ['page' => null])) ?>">
                 <button class="btn btn-sm btn-outline-secondary" name="action" value="scan-external" type="submit" aria-describedby="scan-scope">Scan for moves</button>

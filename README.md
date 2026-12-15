@@ -6,30 +6,82 @@ This is mostly a PoC and can be implemented in other languages of your liking.
 
 ## Setup
 
-Use PHP 8.1 or newer with the `pdo_sqlite` extension enabled. From the repository root, set `MEDIA_LIBRARY_DIR` to the folder holding your media and launch the local server. In PowerShell:
+### 1. Install and check PHP
+
+Install a supported PHP release for your operating system and make sure the `php` command is available in your terminal. MediaManager requires PHP 8.1 or newer with the `pdo_sqlite` extension. All browser assets are included. [PHP installation guide](https://www.php.net/manual/en/install.php) · [Supported PHP releases](https://www.php.net/supported-versions.php)
+
+```sh
+php -v
+php --ri pdo_sqlite
+```
+
+The second command should report that the SQLite driver is enabled. If the extension is missing, use `php --ini` to locate the configuration your terminal uses, then enable or install PDO SQLite for that PHP installation. [PDO SQLite setup](https://www.php.net/manual/en/ref.pdo-sqlite.php)
+
+### 2. Get the project files
+
+Download and extract the ZIP from **Code → Download ZIP**, then open a terminal in the extracted folder that contains `router.php` and `assets/`. [MediaManager on GitHub](https://github.com/PlanetTheCloud/MediaManager)
+
+If you use Git, clone the repository and enter its directory.
+
+```sh
+git clone https://github.com/PlanetTheCloud/MediaManager.git
+cd MediaManager
+```
+
+### 3. Start the gallery
+
+Replace the example path with an existing media folder outside `assets/`. For a first run, a folder containing a sample GIF or MP4 is enough. The folder needs write access if you want to save tags, ratings, or other edits.
+
+**Windows PowerShell**
 
 ```powershell
 $env:MEDIA_LIBRARY_DIR = 'E:\My Media'
 php -S 127.0.0.1:8000 -t assets router.php
 ```
 
-Open `http://127.0.0.1:8000/`. The router serves the gallery, bundled assets, and media. The `-t assets` argument keeps the media directory outside the server's static document root. If `MEDIA_LIBRARY_DIR` is unset, the gallery uses the repository directory.
+**macOS or Linux**
+
+```sh
+export MEDIA_LIBRARY_DIR="$HOME/Videos"
+php -S 127.0.0.1:8000 -t assets router.php
+```
+
+Keep the terminal open and visit [http://127.0.0.1:8000/](http://127.0.0.1:8000/) in your browser. Your media should appear in the grid. Press **Ctrl+C** in the server terminal to stop it. To switch libraries, stop the server, set the new path, and run the command again.
+
+The `-t assets` argument keeps the media directory outside the server's static document root. If `MEDIA_LIBRARY_DIR` is unset, the gallery uses the repository directory.
+
+### If startup fails
+
+- **PHP command unavailable**. Add the PHP directory to your `PATH` and open a new terminal. Run `php -v` again.
+- **Port 8000 is in use**. Use another port, such as `8001`, in both the startup command and the browser address.
+- **Media library unavailable or no clips appear**. Check that `MEDIA_LIBRARY_DIR` points to the intended, readable folder, that it contains a [supported file type](#supported-formats), and that you set the variable in the same terminal where you started PHP.
+
+### Private libraries
 
 For a private library, keep the media folder and a dedicated, unsynced browser profile on the same encrypted volume. Use the server command above to keep SQLite and its sidecars out of HTTP responses. To lock the library, close the browser profile, stop the server, and lock or dismount the volume.
 
 ## Single-file build
 
-From the repository root, run `php build.php` to generate `MediaManager.php`. Copy the generated file beside your media. The destination needs PHP 8.1 or newer with `pdo_sqlite` enabled. The styles and scripts are embedded in the file.
+From the repository root, run `php build.php` to generate `MediaManager.php`. Copy the generated file beside your media. Follow the [PHP setup](#1-install-and-check-php) on the computer where you will run it. The styles and scripts are embedded in the file.
 
-From the directory containing your copy of `MediaManager.php`, launch the gallery with an empty document root outside the media library. In PowerShell, create the directory once and reuse it as long as it stays empty:
+Open a terminal in the directory containing your copy of `MediaManager.php`. Start PHP with an empty document root outside the media library. Choose a different location for the document root if your temporary directory is inside the library.
+
+**Windows PowerShell**
 
 ```powershell
 $webRoot = Join-Path $env:TEMP 'MediaManager-webroot'
-New-Item -ItemType Directory -Path $webRoot
+New-Item -ItemType Directory -Path $webRoot -Force | Out-Null
 php -S 127.0.0.1:8000 -t "$webRoot" MediaManager.php
 ```
 
-Open `http://127.0.0.1:8000/`. By default, the bundle browses the directory containing `MediaManager.php`. Set `MEDIA_LIBRARY_DIR` before starting the server to use a different directory. Metadata stays in `mediamanager.sqlite` in the selected library. The bundle treats a library folder named `assets` like any other media folder.
+**macOS or Linux**
+
+```sh
+web_root=$(mktemp -d "${TMPDIR:-/tmp}/mediamanager-webroot.XXXXXX")
+php -S 127.0.0.1:8000 -t "$web_root" MediaManager.php
+```
+
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). By default, the bundle browses the directory containing `MediaManager.php`. Set `MEDIA_LIBRARY_DIR` before starting the server to use a different directory. Metadata stays in `mediamanager.sqlite` in the selected library. The bundle treats a library folder named `assets` like any other media folder.
 
 ## Configuration
 The `loader.php` is the main logic file where all the processing happens. At the top you can modify the following settings:
@@ -100,6 +152,8 @@ In the gallery, open **Saved views → Save current view**, enter a name, and sa
 
 The grid loads more results as you scroll. Use **Load more** to request a batch manually or retry a failed load. Numbered pages are available with JavaScript disabled.
 
+The browser generates still previews for nearby video tiles as you scroll. Clips that cannot be previewed show a play icon. MediaManager keeps the generated frames in the open page's memory.
+
 Use **Animate GIF previews** to switch between animation and still frames on the current gallery page. With reduced motion enabled in your system settings, the gallery starts with still previews.
 
 Open a tile to view it and use **Fullscreen** to expand the viewer. Use the arrow keys to move between clips, **Space** to play or pause, **F** to favorite, **1–5** to rate, **0** to clear the rating, and **T** to edit tags. **Esc** closes the active editor or viewer. Closing the viewer returns you to the opening card.
@@ -126,7 +180,7 @@ The first edit creates `mediamanager.sqlite` directly in the media library direc
 
 ### Manage tags
 
-Open **Manage tags** to browse library-wide saved assignments, including clips awaiting reconnection. Click a tag to find its clips in the gallery. Use **Edit** to preview renames and merges or to manage aliases and parents. Renames and merges keep the old spelling as an alias by default. Aliases work in searches and exclusions. A clip also matches its tag's ancestors. The viewer lists inherited tags separately, and **Edit tags** changes its direct assignments.
+Open **Manage tags** to browse library-wide saved assignments, including clips awaiting reconnection. **Back to gallery** restores the folder, search, sort order, and page you came from. Click a tag to find its clips in the gallery. Use **Edit** to preview renames and merges or to manage aliases and parents. Renames and merges keep the old spelling as an alias by default. Aliases work in searches and exclusions. A clip also matches its tag's ancestors. The viewer lists inherited tags separately, and **Edit tags** changes its direct assignments.
 
 Under **Tagging rules**, enter a folder, a case-sensitive filename fragment, and the tags to add. **Preview draft** checks the matches before you save the rule. Open **Preview saved rule** to review matches in the folder and its descendants before applying. **Undo application** removes the run's additions that still exist. A tag you remove and later re-add manually is preserved.
 

@@ -41,12 +41,12 @@
     visibility: var(--gallery-gif-visibility, visible);
 }
 
-.gallery-tile canvas,
+.gallery-gif + canvas,
 .gallery-gif-label {
     display: var(--gallery-gif-still-display, none);
 }
 
-.gallery-tile canvas ~ .gallery-gif-label {
+.gallery-gif + canvas + .gallery-gif-label {
     display: none;
 }
 
@@ -69,6 +69,15 @@
     aspect-ratio: 1;
     border: 1px solid currentColor;
     border-radius: 50%;
+}
+
+.gallery-video-still + .gallery-play {
+    position: absolute;
+    right: .5rem;
+    bottom: .5rem;
+    width: 2rem;
+    background: rgb(0 0 0 / 75%);
+    color: #fff;
 }
 
 .duplicate-stage {
